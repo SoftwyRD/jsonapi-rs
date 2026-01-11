@@ -1,5 +1,6 @@
 use super::links::Links;
 use super::meta::Meta;
+use crate::builder::JsonApiErrorBuilder;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -32,6 +33,12 @@ pub struct JsonApiError {
     // Captures custom extension error fields
     #[serde(flatten)]
     pub extensions: HashMap<String, serde_json::Value>,
+}
+
+impl JsonApiError {
+    pub fn builder() -> JsonApiErrorBuilder {
+        JsonApiErrorBuilder::new()
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

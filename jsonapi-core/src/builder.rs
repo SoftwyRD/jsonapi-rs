@@ -49,24 +49,6 @@ impl JsonApiResponse {
             document: Document::default(),
         }
     }
-
-    /// Start building an Error Object
-    pub fn build_error() -> JsonApiErrorBuilder {
-        JsonApiErrorBuilder::new()
-    }
-
-    /// Start building a Relationship Object
-    pub fn build_relationship() -> RelationshipBuilder {
-        RelationshipBuilder::new()
-    }
-
-    /// Start building a Resource Identifier
-    pub fn build_identifier(
-        type_: impl Into<String>,
-        id: impl Into<String>,
-    ) -> ResourceIdentifierBuilder {
-        ResourceIdentifierBuilder::new(type_, id)
-    }
 }
 
 // -----------------------------------------------------------------------

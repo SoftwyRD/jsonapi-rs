@@ -1,5 +1,6 @@
 use super::links::Links;
 use super::meta::Meta;
+use crate::builder::{RelationshipBuilder, ResourceIdentifierBuilder};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -54,6 +55,12 @@ pub struct ResourceIdentifier {
 
     #[serde(skip_serializing_if = "Option::is_none")]
     pub meta: Option<Meta>,
+}
+
+impl ResourceIdentifier {
+    pub fn builder(type_: impl Into<String>, id: impl Into<String>) -> ResourceIdentifierBuilder {
+        ResourceIdentifierBuilder::new(type_, id)
+    }
 }
 
 /// Resource Linkage MUST be one of: null, [], single RI, or array of RIs.
@@ -114,4 +121,10 @@ pub struct Relationship {
 
     #[serde(flatten)]
     pub extensions: HashMap<String, serde_json::Value>,
+}
+
+impl Relationship {
+    pub fn builder() -> RelationshipBuilder {
+        RelationshipBuilder::new()
+    }
 }
