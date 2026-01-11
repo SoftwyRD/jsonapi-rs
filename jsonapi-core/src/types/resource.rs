@@ -17,22 +17,11 @@ use std::collections::HashMap;
 pub trait JsonApiResource {
     fn resource_type(&self) -> String;
     fn id(&self) -> String;
-    // Optional: add 'lid' if needed, but 'id' is standard for responses.
-}
-
-// Helper implementation for wrapping
-impl<T: JsonApiResource + Serialize> ResourceObject<T> {
-    pub fn from_resource(resource: T) -> Self {
-        Self {
-            type_: resource.resource_type(),
-            id: Some(resource.id()),
-            lid: None,
-            attributes: resource,
-            relationships: None,
-            links: None,
-            meta: None,
-            extensions: HashMap::new(),
-        }
+    fn links(&self) -> Option<Links> {
+        None
+    }
+    fn relationships(&self) -> Option<Relationships> {
+        None
     }
 }
 
@@ -104,6 +93,22 @@ pub struct ResourceObject<T> {
     // Captures fields like "atomic:operations" or "@context"
     #[serde(flatten)]
     pub extensions: HashMap<String, serde_json::Value>,
+}
+
+// Helper implementation for wrapping
+impl<T: JsonApiResource + Serialize> ResourceObject<T> {
+    pub fn from_resource(resource: T) -> Self {
+        Self {
+            type_: resource.resource_type(),
+            id: Some(resource.id()),
+            lid: None,
+            attributes: resource,
+            relationships: None,
+            links: None,
+            meta: None,
+            extensions: HashMap::new(),
+        }
+    }
 }
 
 pub type Relationships = HashMap<String, Relationship>;
