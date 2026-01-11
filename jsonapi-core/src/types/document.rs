@@ -8,7 +8,7 @@ use std::collections::HashMap;
 /// The Top-Level JSON:API Document.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Document<T> {
-    // data and errors are mutually exclusive in spec,
+    // Data and errors are mutually exclusive in spec,
     // but represented as Options here for Serde.
     // The Builder will enforce exclusivity.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -47,7 +47,7 @@ pub enum PrimaryData<T> {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Resources<T> {
-    Single(ResourceObject<T>),
+    Single(Box<ResourceObject<T>>),
     Collection(Vec<ResourceObject<T>>),
 }
 

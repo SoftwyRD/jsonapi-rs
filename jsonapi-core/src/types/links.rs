@@ -7,7 +7,7 @@ use std::collections::HashMap;
 #[serde(untagged)]
 pub enum Link {
     Url(String),
-    Object(LinkObject),
+    Object(Box<LinkObject>),
 }
 
 /// A "link object" as defined in Spec v1.1.

@@ -7,7 +7,7 @@ use axum::{
 };
 use jsonapi_core::types::{
     document::{Document, PrimaryData, Resources},
-    resource::{ResourceIdentifier, ResourceLinkage, ResourceObject},
+    resource::{ResourceLinkage, ResourceObject},
 };
 use serde::de::DeserializeOwned;
 
@@ -86,7 +86,7 @@ where
         // Validate structural rules
         match doc.data {
             Some(PrimaryData::Resources(Resources::Single(resource))) => {
-                Ok(JsonApiSingleExtractor(resource))
+                Ok(JsonApiSingleExtractor(*resource))
             }
             Some(PrimaryData::Resources(Resources::Collection(_))) => {
                 Err(AxumJsonApiError::BadRequest(

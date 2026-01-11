@@ -1,7 +1,7 @@
 use crate::types::{
     document::{Document, JsonApiInfo, PrimaryData, Resources},
     error::{ErrorSource, JsonApiError},
-    links::{Link, Links},
+    links::Link,
     resource::{
         JsonApiResource, Relationship, ResourceIdentifier, ResourceLinkage, ResourceObject,
     },
@@ -105,7 +105,7 @@ impl<T: Serialize> SingleResourceBuilder<T> {
         R: JsonApiResource + Serialize,
     {
         // Convert the typed resource into a generic ResourceObject<Value>
-        // distinct from the primary data type T
+        // distinct from the primary datatype T
         let typed_obj = ResourceObject::from_resource(resource);
 
         // Serialize attributes to Value
@@ -116,7 +116,7 @@ impl<T: Serialize> SingleResourceBuilder<T> {
             type_: typed_obj.type_,
             id: typed_obj.id,
             lid: typed_obj.lid,
-            attributes: attributes_val, // <--- Value
+            attributes: attributes_val, // <- Value
             relationships: typed_obj.relationships,
             links: typed_obj.links,
             meta: typed_obj.meta,
@@ -134,7 +134,9 @@ impl<T: Serialize> SingleResourceBuilder<T> {
 
     /// Finalize and return the Document.
     pub fn build(mut self) -> Document<T> {
-        self.document.data = Some(PrimaryData::Resources(Resources::Single(self.data)));
+        self.document.data = Some(PrimaryData::Resources(Resources::Single(Box::new(
+            self.data,
+        ))));
         self.document
     }
 }
