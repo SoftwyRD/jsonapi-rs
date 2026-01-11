@@ -1,6 +1,6 @@
 use super::links::Links;
 use super::meta::Meta;
-use crate::builder::JsonApiErrorBuilder;
+use crate::builders::JsonApiErrorBuilder;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 

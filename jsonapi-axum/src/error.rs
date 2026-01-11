@@ -1,7 +1,7 @@
 use crate::response::JsonApiResponse;
 use axum::response::{IntoResponse, Response};
 use http::StatusCode;
-use jsonapi_core::{builder::JsonApiResponse as Builder, types::error::JsonApiError};
+use jsonapi_core::{builders::JsonApiResponse as Builder, types::error::JsonApiError};
 
 #[derive(Debug, thiserror::Error)]
 pub enum AxumJsonApiError {

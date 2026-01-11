@@ -1,6 +1,6 @@
 use super::links::Links;
 use super::meta::Meta;
-use crate::builder::{RelationshipBuilder, ResourceIdentifierBuilder};
+use crate::builders::{RelationshipBuilder, ResourceIdentifierBuilder};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
