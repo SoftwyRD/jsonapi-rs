@@ -101,7 +101,7 @@ pub struct ResourceObject<T> {
 
 pub type Relationships = HashMap<String, Relationship>;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Default, Debug, Clone, Serialize, Deserialize)]
 pub struct Relationship {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub links: Option<Links>,

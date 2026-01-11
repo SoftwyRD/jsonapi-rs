@@ -1,8 +1,10 @@
 use crate::types::{
     document::{Document, JsonApiInfo, PrimaryData, Resources},
-    error::JsonApiError,
+    error::{ErrorSource, JsonApiError},
     links::{Link, Links},
-    resource::{JsonApiResource, ResourceObject},
+    resource::{
+        JsonApiResource, Relationship, ResourceIdentifier, ResourceLinkage, ResourceObject,
+    },
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -46,6 +48,24 @@ impl JsonApiResponse {
             errors,
             document: Document::default(),
         }
+    }
+
+    /// Start building an Error Object
+    pub fn build_error() -> JsonApiErrorBuilder {
+        JsonApiErrorBuilder::new()
+    }
+
+    /// Start building a Relationship Object
+    pub fn build_relationship() -> RelationshipBuilder {
+        RelationshipBuilder::new()
+    }
+
+    /// Start building a Resource Identifier
+    pub fn build_identifier(
+        type_: impl Into<String>,
+        id: impl Into<String>,
+    ) -> ResourceIdentifierBuilder {
+        ResourceIdentifierBuilder::new(type_, id)
     }
 }
 
@@ -209,5 +229,189 @@ impl ErrorBuilder {
     pub fn build(mut self) -> Document<()> {
         self.document.errors = Some(self.errors);
         self.document
+    }
+}
+
+// -----------------------------------------------------------------------
+// Builder for JsonApiError Object
+// -----------------------------------------------------------------------
+#[derive(Default)]
+pub struct JsonApiErrorBuilder {
+    error: JsonApiError,
+}
+
+impl JsonApiErrorBuilder {
+    /// Start a new Error Object builder
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn id(mut self, id: impl Into<String>) -> Self {
+        self.error.id = Some(id.into());
+        self
+    }
+
+    pub fn status(mut self, status: impl Into<String>) -> Self {
+        self.error.status = Some(status.into());
+        self
+    }
+
+    pub fn code(mut self, code: impl Into<String>) -> Self {
+        self.error.code = Some(code.into());
+        self
+    }
+
+    pub fn title(mut self, title: impl Into<String>) -> Self {
+        self.error.title = Some(title.into());
+        self
+    }
+
+    pub fn detail(mut self, detail: impl Into<String>) -> Self {
+        self.error.detail = Some(detail.into());
+        self
+    }
+
+    pub fn source_pointer(mut self, pointer: impl Into<String>) -> Self {
+        let mut source = self.error.source.unwrap_or(ErrorSource {
+            pointer: None,
+            parameter: None,
+            header: None,
+        });
+        source.pointer = Some(pointer.into());
+        self.error.source = Some(source);
+        self
+    }
+
+    pub fn source_parameter(mut self, parameter: impl Into<String>) -> Self {
+        let mut source = self.error.source.unwrap_or(ErrorSource {
+            pointer: None,
+            parameter: None,
+            header: None,
+        });
+        source.parameter = Some(parameter.into());
+        self.error.source = Some(source);
+        self
+    }
+
+    pub fn meta(mut self, key: impl Into<String>, value: impl Into<Value>) -> Self {
+        let mut meta = self.error.meta.unwrap_or_default();
+        meta.insert(key.into(), value.into());
+        self.error.meta = Some(meta);
+        self
+    }
+
+    pub fn link(mut self, rel: impl Into<String>, href: impl Into<String>) -> Self {
+        let mut links = self.error.links.unwrap_or_default();
+        links.0.insert(rel.into(), Link::Url(href.into()));
+        self.error.links = Some(links);
+        self
+    }
+
+    /// Finish building and return the JsonApiError object.
+    pub fn build(self) -> JsonApiError {
+        self.error
+    }
+}
+
+// -----------------------------------------------------------------------
+// Builder for ResourceIdentifier
+// -----------------------------------------------------------------------
+pub struct ResourceIdentifierBuilder {
+    identifier: ResourceIdentifier,
+}
+
+impl ResourceIdentifierBuilder {
+    /// Start building a ResourceIdentifier. 'type' and 'id' are required foundations.
+    pub fn new(type_: impl Into<String>, id: impl Into<String>) -> Self {
+        Self {
+            identifier: ResourceIdentifier {
+                type_: type_.into(),
+                id: Some(id.into()),
+                lid: None,
+                meta: None,
+            },
+        }
+    }
+
+    /// Set a Local ID (lid) - specific to v1.1
+    pub fn lid(mut self, lid: impl Into<String>) -> Self {
+        self.identifier.lid = Some(lid.into());
+        self
+    }
+
+    pub fn meta(mut self, key: impl Into<String>, value: impl Into<Value>) -> Self {
+        let mut meta = self.identifier.meta.unwrap_or_default();
+        meta.insert(key.into(), value.into());
+        self.identifier.meta = Some(meta);
+        self
+    }
+
+    pub fn build(self) -> ResourceIdentifier {
+        self.identifier
+    }
+}
+
+// -----------------------------------------------------------------------
+// Builder for Relationship Objects
+// -----------------------------------------------------------------------
+#[derive(Default)]
+pub struct RelationshipBuilder {
+    relationship: Relationship,
+}
+
+impl RelationshipBuilder {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Set the data directly (using ResourceLinkage enum)
+    pub fn data(mut self, data: ResourceLinkage) -> Self {
+        self.relationship.data = Some(data);
+        self
+    }
+
+    /// Helper: Set data to a single resource (To-One)
+    pub fn to_one(mut self, type_: impl Into<String>, id: impl Into<String>) -> Self {
+        let id_obj = ResourceIdentifier {
+            type_: type_.into(),
+            id: Some(id.into()),
+            lid: None,
+            meta: None,
+        };
+        self.relationship.data = Some(ResourceLinkage::Single(id_obj));
+        self
+    }
+
+    /// Helper: Set data to multiple resources (To-Many)
+    pub fn to_many(mut self, identifiers: Vec<ResourceIdentifier>) -> Self {
+        self.relationship.data = Some(ResourceLinkage::Many(identifiers));
+        self
+    }
+
+    /// Add a relationship link (e.g., "self", "related")
+    pub fn link(mut self, rel: impl Into<String>, href: impl Into<String>) -> Self {
+        let mut links = self.relationship.links.unwrap_or_default();
+        links.0.insert(rel.into(), Link::Url(href.into()));
+        self.relationship.links = Some(links);
+        self
+    }
+
+    pub fn meta(mut self, key: impl Into<String>, value: impl Into<Value>) -> Self {
+        let mut meta = self.relationship.meta.unwrap_or_default();
+        meta.insert(key.into(), value.into());
+        self.relationship.meta = Some(meta);
+        self
+    }
+
+    /// Add an extension field (flattened)
+    pub fn extension(mut self, key: impl Into<String>, value: impl Into<Value>) -> Self {
+        self.relationship
+            .extensions
+            .insert(key.into(), value.into());
+        self
+    }
+
+    pub fn build(self) -> Relationship {
+        self.relationship
     }
 }
