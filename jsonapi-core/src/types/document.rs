@@ -7,7 +7,7 @@ use std::collections::HashMap;
 
 /// The Top-Level JSON:API Document.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Document<T> {
+pub struct Document<T, I = serde_json::Value> {
     // Data and errors are mutually exclusive in spec,
     // but represented as Options here for Serde.
     // The Builder will enforce exclusivity.
@@ -29,10 +29,41 @@ pub struct Document<T> {
     // Included resources.
     // Uses serde_json::Value because 'included' is often heterogeneous.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub included: Option<Vec<ResourceObject<serde_json::Value>>>,
+    pub included: Option<Vec<ResourceObject<I>>>,
 
     #[serde(flatten)]
     pub extensions: HashMap<String, serde_json::Value>,
+}
+
+// Helpers for the Extractors to use later
+impl<T, I> Document<T, I> {
+    pub fn is_error(&self) -> bool {
+        self.errors.is_some()
+    }
+
+    pub fn has_data(&self) -> bool {
+        self.data.is_some()
+    }
+}
+
+// Default implementation for standard generic usage
+impl<T> Default for Document<T, serde_json::Value> {
+    fn default() -> Self {
+        Self {
+            data: None,
+            errors: None,
+            meta: None,
+            jsonapi: Some(JsonApiInfo {
+                version: "1.1".to_string(),
+                ext: None,
+                profile: None,
+                meta: None,
+            }),
+            links: None,
+            included: None,
+            extensions: HashMap::new(),
+        }
+    }
 }
 
 /// Represents the `data` field.
@@ -66,13 +97,13 @@ pub struct JsonApiInfo {
     pub meta: Option<Meta>,
 }
 
-// Helpers for the Extractors to use later
-impl<T> Document<T> {
-    pub fn is_error(&self) -> bool {
-        self.errors.is_some()
-    }
-
-    pub fn has_data(&self) -> bool {
-        self.data.is_some()
+impl Default for JsonApiInfo {
+    fn default() -> Self {
+        JsonApiInfo {
+            version: "1.1".to_string(),
+            ext: None,
+            profile: None,
+            meta: None,
+        }
     }
 }

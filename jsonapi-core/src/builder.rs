@@ -1,14 +1,15 @@
 use crate::types::{
     document::{Document, JsonApiInfo, PrimaryData, Resources},
     error::{ErrorSource, JsonApiError},
-    links::Link,
+    links::{Link, Links},
+    meta::Meta,
     resource::{
-        JsonApiResource, Relationship, ResourceIdentifier, ResourceLinkage, ResourceObject,
+        JsonApiResource, Relationship, Relationships, ResourceIdentifier, ResourceLinkage,
+        ResourceObject,
     },
 };
 use serde::Serialize;
 use serde_json::Value;
-use std::collections::HashMap;
 
 /// The Entry Point for building responses.
 pub struct JsonApiResponse;
@@ -51,64 +52,65 @@ impl JsonApiResponse {
     }
 }
 
-// -----------------------------------------------------------------------
-// Internal Default for Document to make builders cleaner
-// -----------------------------------------------------------------------
-impl<T> Default for Document<T> {
-    fn default() -> Self {
-        Self {
-            data: None,
-            errors: None,
-            meta: None,
-            jsonapi: Some(JsonApiInfo {
-                version: "1.1".to_string(),
-                ext: None,
-                profile: None,
-                meta: None,
-            }),
-            links: None,
-            included: None,
-            extensions: HashMap::new(),
-        }
+pub trait DocumentBuilder<T, I> {
+    // Accessor for the mutable document
+    fn document_mut(&mut self) -> &mut Document<T, I>;
+
+    // Default implementations for shared logic
+    fn link(mut self, rel: impl Into<String>, href: impl Into<String>) -> Self
+    where
+        Self: Sized,
+    {
+        let links = self.document_mut().links.get_or_insert(Links::default());
+        links.0.insert(rel.into(), Link::Url(href.into()));
+        self
+    }
+
+    fn meta(mut self, key: impl Into<String>, value: impl Into<Value>) -> Self
+    where
+        Self: Sized,
+    {
+        let meta = self.document_mut().meta.get_or_insert(Meta::default());
+        meta.insert(key.into(), value.into());
+        self
+    }
+
+    fn profile(mut self, uri: impl Into<String>) -> Self
+    where
+        Self: Sized,
+    {
+        let info = self
+            .document_mut()
+            .jsonapi
+            .get_or_insert(JsonApiInfo::default());
+        let profiles = info.profile.get_or_insert(Vec::new());
+        profiles.push(uri.into());
+        self
+    }
+}
+
+// Then implementations become trivial:
+impl<T: Serialize, I: Serialize> DocumentBuilder<T, I> for SingleResourceBuilder<T, I> {
+    fn document_mut(&mut self) -> &mut Document<T, I> {
+        &mut self.document
     }
 }
 
 // -----------------------------------------------------------------------
 // Builder for Single Resource
 // -----------------------------------------------------------------------
-pub struct SingleResourceBuilder<T> {
+pub struct SingleResourceBuilder<T, I = Value> {
     data: ResourceObject<T>,
-    document: Document<T>,
+    document: Document<T, I>,
 }
 
-impl<T: Serialize> SingleResourceBuilder<T> {
-    /// Add a top-level link (e.g. "self").
-    pub fn link(mut self, rel: impl Into<String>, href: impl Into<String>) -> Self {
-        let mut links = self.document.links.unwrap_or_default();
-        links.0.insert(rel.into(), Link::Url(href.into()));
-        self.document.links = Some(links);
-        self
-    }
-
-    /// Add a top-level meta field.
-    pub fn meta(mut self, key: impl Into<String>, value: impl Into<Value>) -> Self {
-        let mut meta = self.document.meta.unwrap_or_default();
-        meta.insert(key.into(), value.into());
-        self.document.meta = Some(meta);
-        self
-    }
-
-    /// Include a related resource.
-    /// Note: The included resource type is generic Value to allow heterogeneity.
+impl<T: Serialize> SingleResourceBuilder<T, Value> {
     pub fn include<R>(mut self, resource: R) -> Self
     where
         R: JsonApiResource + Serialize,
     {
-        // Convert the typed resource into a generic ResourceObject<Value>
-        // distinct from the primary datatype T
         let typed_obj = ResourceObject::from_resource(resource);
-
-        // Serialize attributes to Value
+        // Serialize to Value for the default generic case
         let attributes_val = serde_json::to_value(typed_obj.attributes)
             .expect("Failed to serialize included resource attributes");
 
@@ -116,24 +118,25 @@ impl<T: Serialize> SingleResourceBuilder<T> {
             type_: typed_obj.type_,
             id: typed_obj.id,
             lid: typed_obj.lid,
-            attributes: attributes_val, // <- Value
+            attributes: attributes_val,
             relationships: typed_obj.relationships,
             links: typed_obj.links,
             meta: typed_obj.meta,
             extensions: typed_obj.extensions,
         };
 
-        let mut included = self.document.included.unwrap_or_default();
+        let included = self.document.included.get_or_insert(Vec::new());
         included.push(generic_obj);
-        self.document.included = Some(included);
         self
     }
 
-    // TODO: Methods to modify the Primary Resource itself (relationships, links)
-    // require the builder to expose methods that mutate `self.data`.
+    pub fn relationship(mut self, name: impl Into<String>, rel: Relationship) -> Self {
+        let rels = self.data.relationships.get_or_insert(Relationships::new());
+        rels.insert(name.into(), rel);
+        self
+    }
 
-    /// Finalize and return the Document.
-    pub fn build(mut self) -> Document<T> {
+    pub fn build(mut self) -> Document<T, Value> {
         self.document.data = Some(PrimaryData::Resources(Resources::Single(Box::new(
             self.data,
         ))));
@@ -144,26 +147,18 @@ impl<T: Serialize> SingleResourceBuilder<T> {
 // -----------------------------------------------------------------------
 // Builder for Collections
 // -----------------------------------------------------------------------
-pub struct CollectionBuilder<T> {
+pub struct CollectionBuilder<T, I = Value> {
     data: Vec<ResourceObject<T>>,
-    document: Document<T>,
+    document: Document<T, I>,
 }
 
-impl<T: Serialize> CollectionBuilder<T> {
-    pub fn link(mut self, rel: impl Into<String>, href: impl Into<String>) -> Self {
-        let mut links = self.document.links.unwrap_or_default();
-        links.0.insert(rel.into(), Link::Url(href.into()));
-        self.document.links = Some(links);
-        self
+impl<T: Serialize, I: Serialize> DocumentBuilder<T, I> for CollectionBuilder<T, I> {
+    fn document_mut(&mut self) -> &mut Document<T, I> {
+        &mut self.document
     }
+}
 
-    pub fn meta(mut self, key: impl Into<String>, value: impl Into<Value>) -> Self {
-        let mut meta = self.document.meta.unwrap_or_default();
-        meta.insert(key.into(), value.into());
-        self.document.meta = Some(meta);
-        self
-    }
-
+impl<T: Serialize> CollectionBuilder<T, Value> {
     pub fn include<R>(mut self, resource: R) -> Self
     where
         R: JsonApiResource + Serialize,
@@ -182,13 +177,12 @@ impl<T: Serialize> CollectionBuilder<T> {
             extensions: typed_obj.extensions,
         };
 
-        let mut included = self.document.included.unwrap_or_default();
+        let included = self.document.included.get_or_insert(Vec::new());
         included.push(generic_obj);
-        self.document.included = Some(included);
         self
     }
 
-    pub fn build(mut self) -> Document<T> {
+    pub fn build(mut self) -> Document<T, Value> {
         self.document.data = Some(PrimaryData::Resources(Resources::Collection(self.data)));
         self.document
     }
@@ -202,14 +196,13 @@ pub struct ErrorBuilder {
     document: Document<()>, // Data is void for error documents
 }
 
-impl ErrorBuilder {
-    pub fn meta(mut self, key: impl Into<String>, value: impl Into<Value>) -> Self {
-        let mut meta = self.document.meta.unwrap_or_default();
-        meta.insert(key.into(), value.into());
-        self.document.meta = Some(meta);
-        self
+impl DocumentBuilder<(), Value> for ErrorBuilder {
+    fn document_mut(&mut self) -> &mut Document<(), Value> {
+        &mut self.document
     }
+}
 
+impl ErrorBuilder {
     pub fn build(mut self) -> Document<()> {
         self.document.errors = Some(self.errors);
         self.document
@@ -225,7 +218,6 @@ pub struct JsonApiErrorBuilder {
 }
 
 impl JsonApiErrorBuilder {
-    /// Start a new Error Object builder
     pub fn new() -> Self {
         Self::default()
     }
@@ -256,42 +248,15 @@ impl JsonApiErrorBuilder {
     }
 
     pub fn source_pointer(mut self, pointer: impl Into<String>) -> Self {
-        let mut source = self.error.source.unwrap_or(ErrorSource {
+        let source = self.error.source.get_or_insert(ErrorSource {
             pointer: None,
             parameter: None,
             header: None,
         });
         source.pointer = Some(pointer.into());
-        self.error.source = Some(source);
         self
     }
 
-    pub fn source_parameter(mut self, parameter: impl Into<String>) -> Self {
-        let mut source = self.error.source.unwrap_or(ErrorSource {
-            pointer: None,
-            parameter: None,
-            header: None,
-        });
-        source.parameter = Some(parameter.into());
-        self.error.source = Some(source);
-        self
-    }
-
-    pub fn meta(mut self, key: impl Into<String>, value: impl Into<Value>) -> Self {
-        let mut meta = self.error.meta.unwrap_or_default();
-        meta.insert(key.into(), value.into());
-        self.error.meta = Some(meta);
-        self
-    }
-
-    pub fn link(mut self, rel: impl Into<String>, href: impl Into<String>) -> Self {
-        let mut links = self.error.links.unwrap_or_default();
-        links.0.insert(rel.into(), Link::Url(href.into()));
-        self.error.links = Some(links);
-        self
-    }
-
-    /// Finish building and return the JsonApiError object.
     pub fn build(self) -> JsonApiError {
         self.error
     }
@@ -305,7 +270,6 @@ pub struct ResourceIdentifierBuilder {
 }
 
 impl ResourceIdentifierBuilder {
-    /// Start building a ResourceIdentifier. 'type' and 'id' are required foundations.
     pub fn new(type_: impl Into<String>, id: impl Into<String>) -> Self {
         Self {
             identifier: ResourceIdentifier {
@@ -315,19 +279,6 @@ impl ResourceIdentifierBuilder {
                 meta: None,
             },
         }
-    }
-
-    /// Set a Local ID (lid) - specific to v1.1
-    pub fn lid(mut self, lid: impl Into<String>) -> Self {
-        self.identifier.lid = Some(lid.into());
-        self
-    }
-
-    pub fn meta(mut self, key: impl Into<String>, value: impl Into<Value>) -> Self {
-        let mut meta = self.identifier.meta.unwrap_or_default();
-        meta.insert(key.into(), value.into());
-        self.identifier.meta = Some(meta);
-        self
     }
 
     pub fn build(self) -> ResourceIdentifier {
@@ -348,13 +299,6 @@ impl RelationshipBuilder {
         Self::default()
     }
 
-    /// Set the data directly (using ResourceLinkage enum)
-    pub fn data(mut self, data: ResourceLinkage) -> Self {
-        self.relationship.data = Some(data);
-        self
-    }
-
-    /// Helper: Set data to a single resource (To-One)
     pub fn to_one(mut self, type_: impl Into<String>, id: impl Into<String>) -> Self {
         let id_obj = ResourceIdentifier {
             type_: type_.into(),
@@ -366,36 +310,18 @@ impl RelationshipBuilder {
         self
     }
 
-    /// Helper: Set data to multiple resources (To-Many)
     pub fn to_many(mut self, identifiers: Vec<ResourceIdentifier>) -> Self {
         self.relationship.data = Some(ResourceLinkage::Many(identifiers));
         self
     }
 
-    /// Add a relationship link (e.g., "self", "related")
     pub fn link(mut self, rel: impl Into<String>, href: impl Into<String>) -> Self {
-        let mut links = self.relationship.links.unwrap_or_default();
+        let links = self.relationship.links.get_or_insert(Links::default());
         links.0.insert(rel.into(), Link::Url(href.into()));
-        self.relationship.links = Some(links);
         self
     }
 
-    pub fn meta(mut self, key: impl Into<String>, value: impl Into<Value>) -> Self {
-        let mut meta = self.relationship.meta.unwrap_or_default();
-        meta.insert(key.into(), value.into());
-        self.relationship.meta = Some(meta);
-        self
-    }
-
-    /// Add an extension field (flattened)
-    pub fn extension(mut self, key: impl Into<String>, value: impl Into<Value>) -> Self {
-        self.relationship
-            .extensions
-            .insert(key.into(), value.into());
-        self
-    }
-
-    pub fn build(self) -> Relationship {
+    pub fn finish(self) -> Relationship {
         self.relationship
     }
 }

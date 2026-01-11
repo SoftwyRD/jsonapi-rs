@@ -40,11 +40,13 @@ impl Query {
                 q.include = Some(value.split(',').map(|s| s.trim().to_string()).collect());
             } else if key == "sort" {
                 q.sort = Some(value.split(',').map(|s| s.trim().to_string()).collect());
-            } else if key.starts_with("fields[") && key.ends_with(']') {
-                // Parse fields[type]
-                let type_name = &key[7..key.len() - 1];
-                let fields: Vec<String> = value.split(',').map(|s| s.trim().to_string()).collect();
-                q.fields.insert(type_name.to_string(), fields);
+            } else if let Some(rest) = key.strip_prefix("fields[") {
+                if let Some(type_name) = rest.strip_suffix(']') {
+                    let fields: Vec<String> =
+                        value.split(',').map(|s| s.trim().to_string()).collect();
+                    q.fields.insert(type_name.to_string(), fields);
+                    continue;
+                }
             } else if key.starts_with("page[") && key.ends_with(']') {
                 // Parse page[key]
                 let page_key = &key[5..key.len() - 1];
