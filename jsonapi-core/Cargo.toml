@@ -1,7 +1,15 @@
 [package]
 name = "jsonapi-core"
+description = ""
 version = "0.1.0"
 edition = "2024"
+categories = ["json:api", "jsonapi"]
+rust-version = { workspace = true }
+keywords = ["http", "web", "json:api"]
+license = "MIT"
+readme = "README.md"
+homepage = "https://github.com/SoftwyRD/jsonapi-rs"
+repository = "https://github.com/SoftwyRD/jsonapi-rs"
 
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
