@@ -31,8 +31,8 @@ impl JsonApiResource for User {
         "users".to_string()
     }
 
-    fn id(&self) -> String {
-        self.id.clone()
+    fn id(&self) -> Option<String> {
+        Some(self.id.clone())
     }
 }
 

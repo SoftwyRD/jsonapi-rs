@@ -13,12 +13,12 @@ use std::collections::HashMap;
 /// struct User { id: i32, name: String }
 /// impl JsonApiResource for User {
 ///     fn resource_type(&self) -> String { "users".to_string() }
-///     fn id(&self) -> String { self.id.to_string() }
+///     fn id(&self) -> Option<String> { Some(self.id.to_string()) }
 /// }
 /// ```
 pub trait JsonApiResource {
     fn resource_type(&self) -> String;
-    fn id(&self) -> String;
+    fn id(&self) -> Option<String>;
     fn links(&self) -> Option<Links> {
         None
     }
@@ -49,8 +49,8 @@ pub struct ResourceIdentifier {
 }
 
 impl ResourceIdentifier {
-    pub fn builder(type_: impl Into<String>, id: impl Into<String>) -> ResourceIdentifierBuilder {
-        ResourceIdentifierBuilder::new(type_, id)
+    pub fn builder(type_: impl Into<String>) -> ResourceIdentifierBuilder {
+        ResourceIdentifierBuilder::new(type_)
     }
 }
 
@@ -102,7 +102,7 @@ impl<T: JsonApiResource + Serialize> ResourceObject<T> {
     pub fn from_resource(resource: T) -> Self {
         Self {
             type_: resource.resource_type(),
-            id: Some(resource.id()),
+            id: resource.id(),
             lid: None,
             attributes: resource,
             relationships: None,

@@ -12,15 +12,20 @@ pub struct ResourceIdentifierBuilder {
 }
 
 impl ResourceIdentifierBuilder {
-    pub fn new(type_: impl Into<String>, id: impl Into<String>) -> Self {
+    pub fn new(type_: impl Into<String>) -> Self {
         Self {
             identifier: ResourceIdentifier {
                 type_: type_.into(),
-                id: Some(id.into()),
+                id: None,
                 lid: None,
                 meta: None,
             },
         }
+    }
+
+    pub fn id(mut self, id: impl Into<String>) -> Self {
+        self.identifier.id = Some(id.into());
+        self
     }
 
     pub fn lid(mut self, lid: impl Into<String>) -> Self {

@@ -209,3 +209,23 @@ impl ErrorBuilder {
         self.document
     }
 }
+
+// -----------------------------------------------------------------------
+// Null Data Document Builder
+// -----------------------------------------------------------------------
+pub struct NullDataBuilder<I = Value> {
+    document: Document<(), I>,
+}
+
+impl<I: Serialize> DocumentBuilder<(), I> for NullDataBuilder<I> {
+    fn document_mut(&mut self) -> &mut Document<(), I> {
+        &mut self.document
+    }
+}
+
+impl NullDataBuilder<Value> {
+    pub fn build(mut self) -> Document<()> {
+        self.document.data = Some(PrimaryData::Null);
+        self.document
+    }
+}

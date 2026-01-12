@@ -71,6 +71,7 @@ impl<T> Default for Document<T, serde_json::Value> {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum PrimaryData<T> {
+    Null,
     Resources(Resources<T>),
     Linkage(ResourceLinkage),
 }
