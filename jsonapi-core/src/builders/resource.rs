@@ -1,6 +1,6 @@
 use crate::types::{
     links::{Link, Links},
-    resource::{Relationship, ResourceIdentifier, ResourceLinkage},
+    resource::{Relationship, RelationshipError, ResourceIdentifier, ResourceLinkage},
 };
 use serde_json::Value;
 
@@ -99,5 +99,16 @@ impl RelationshipBuilder {
 
     pub fn finish(self) -> Relationship {
         self.relationship
+    }
+
+    pub fn try_finish(self) -> Result<Relationship, RelationshipError> {
+        if self.relationship.links.is_none()
+            && self.relationship.data.is_none()
+            && self.relationship.meta.is_none()
+        {
+            Err(RelationshipError::MissingDataLinksOrMeta)
+        } else {
+            Ok(self.relationship)
+        }
     }
 }

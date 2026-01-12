@@ -3,6 +3,7 @@ use super::meta::Meta;
 use crate::builders::{RelationshipBuilder, ResourceIdentifierBuilder};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use thiserror::Error;
 
 /// A trait for structs that can be converted into a Resource Object.
 ///
@@ -114,6 +115,12 @@ impl<T: JsonApiResource + Serialize> ResourceObject<T> {
 }
 
 pub type Relationships = HashMap<String, Relationship>;
+
+#[derive(Debug, Error)]
+pub enum RelationshipError {
+    #[error("Relationship must include at least one of links, data, or meta")]
+    MissingDataLinksOrMeta,
+}
 
 #[derive(Default, Debug, Clone, Serialize, Deserialize)]
 pub struct Relationship {
