@@ -17,12 +17,12 @@ use serde_json::Value;
 pub trait DocumentBuilder<T, I> {
     fn document_mut(&mut self) -> &mut Document<T, I>;
 
-    fn link(mut self, rel: impl Into<String>, href: impl Into<String>) -> Self
+    fn link(mut self, rel: impl Into<String>, link: impl Into<Link>) -> Self
     where
         Self: Sized,
     {
         let links = self.document_mut().links.get_or_insert(Links::default());
-        links.0.insert(rel.into(), Link::Url(href.into()));
+        links.0.insert(rel.into(), link.into());
         self
     }
 

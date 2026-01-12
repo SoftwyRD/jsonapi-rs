@@ -78,9 +78,9 @@ impl RelationshipBuilder {
         self
     }
 
-    pub fn link(mut self, rel: impl Into<String>, href: impl Into<String>) -> Self {
+    pub fn link(mut self, rel: impl Into<String>, href: impl Into<Link>) -> Self {
         let links = self.relationship.links.get_or_insert(Links::default());
-        links.0.insert(rel.into(), Link::Url(href.into()));
+        links.0.insert(rel.into(), href.into());
         self
     }
 

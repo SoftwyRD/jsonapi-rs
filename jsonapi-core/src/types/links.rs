@@ -10,8 +10,26 @@ pub enum Link {
     Object(Box<LinkObject>),
 }
 
+impl From<String> for Link {
+    fn from(value: String) -> Self {
+        Link::Url(value)
+    }
+}
+
+impl From<&str> for Link {
+    fn from(value: &str) -> Self {
+        Link::Url(value.to_string())
+    }
+}
+
+impl From<LinkObject> for Link {
+    fn from(value: LinkObject) -> Self {
+        Link::Object(Box::new(value))
+    }
+}
+
 /// A "link object" as defined in Spec v1.1.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq)]
 pub struct LinkObject {
     pub href: String,
 

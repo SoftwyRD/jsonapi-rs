@@ -65,9 +65,9 @@ impl JsonApiErrorBuilder {
         self
     }
 
-    pub fn link(mut self, rel: impl Into<String>, href: impl Into<String>) -> Self {
+    pub fn link(mut self, rel: impl Into<String>, link: impl Into<Link>) -> Self {
         let links = self.error.links.get_or_insert(Default::default());
-        links.0.insert(rel.into(), Link::Url(href.into()));
+        links.0.insert(rel.into(), link.into());
         self
     }
 
