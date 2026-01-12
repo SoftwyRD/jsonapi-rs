@@ -8,6 +8,8 @@ use std::collections::HashMap;
 ///
 /// # Example
 /// ```rust
+/// use jsonapi_core::JsonApiResource;
+///
 /// struct User { id: i32, name: String }
 /// impl JsonApiResource for User {
 ///     fn resource_type(&self) -> String { "users".to_string() }
